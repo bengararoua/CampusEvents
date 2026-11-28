@@ -7,6 +7,7 @@ import '../widgets/loading_view.dart';
 import 'event_details_screen.dart';
 import 'formulaire_screen.dart';
 import '../models/event.dart';
+import '../widgets/category_filter.dart';
 class ExploreScreen extends StatelessWidget {
   const ExploreScreen({super.key});
 
@@ -29,7 +30,7 @@ class ExploreScreen extends StatelessWidget {
             );
           }
 
-          final events = provider.events;
+          final events = provider.filteredEvents;
 
           return RefreshIndicator(
             onRefresh: provider.loadEvents,
@@ -50,7 +51,21 @@ class ExploreScreen extends StatelessWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: 12),
+                const CategoryFilter(),
                 const SizedBox(height: 16),
+                if (events.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Center(
+                      child: Text(
+                        'Aucun événement dans cette catégorie',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
                 const TextField(
                   decoration: InputDecoration(
                     hintText: 'Search events',
