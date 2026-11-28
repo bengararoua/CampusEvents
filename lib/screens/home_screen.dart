@@ -8,6 +8,7 @@ import 'event_details_screen.dart';
 import 'formulaire_screen.dart';
 import '../models/event.dart';
 import '../providers/reglages_model.dart';
+import '../widgets/category_filter.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -19,10 +20,12 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
+    
 
     return Scaffold(
       body: SafeArea(
@@ -40,7 +43,9 @@ class HomeScreen extends StatelessWidget {
             }
 
             final popular = provider.events.take(5).toList();
-            final recommended = provider.events.skip(5).toList();
+            final recommended = provider.selectedCategory == null
+                ? provider.events.skip(5).toList()
+                : provider.filteredEvents;
 
             return RefreshIndicator(
               onRefresh: provider.loadEvents,
@@ -156,15 +161,29 @@ class HomeScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  if (recommended.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    Text(
-                      'Recommended',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Recommended',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  const CategoryFilter(),
+                  const SizedBox(height: 12),
+                  if (recommended.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Center(
+                        child: Text(
+                          'Aucun événement dans cette catégorie',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
                     for (final event in recommended)
                       EventCard(
                         event: event,
@@ -173,7 +192,6 @@ class HomeScreen extends StatelessWidget {
                         onFavoriteToggle: () =>
                             provider.toggleFavorite(event.id),
                       ),
-                  ],
                 ],
               ),
             );
