@@ -28,6 +28,21 @@ class EventProvider extends ChangeNotifier {
 
   List<Event> get events => List.unmodifiable(_events);
 
+  String? _selectedCategory;
+  String? get selectedCategory => _selectedCategory;
+
+  List<String> get categories =>
+      _events.map((e) => e.category).toSet().toList()..sort();
+
+  List<Event> get filteredEvents => _selectedCategory == null
+      ? events
+      : _events.where((e) => e.category == _selectedCategory).toList();
+
+  void selectCategory(String? category) {
+    _selectedCategory = category == _selectedCategory ? null : category;
+    notifyListeners();
+  }
+
   List<Event> get favoriteEvents =>
       _events.where((e) => _favoriteIds.contains(e.id)).toList();
 
