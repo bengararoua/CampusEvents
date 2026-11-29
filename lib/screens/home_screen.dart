@@ -9,7 +9,7 @@ import 'formulaire_screen.dart';
 import '../models/event.dart';
 import '../providers/reglages_model.dart';
 import '../widgets/category_filter.dart';
-
+import '../widgets/error_view.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 

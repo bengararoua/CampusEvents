@@ -4,7 +4,7 @@ import '../providers/event_provider.dart';
 import '../widgets/event_card.dart';
 import '../widgets/loading_view.dart';
 import 'event_details_screen.dart';
-
+import '../widgets/error_view.dart';
 class FavoritesScreen extends StatelessWidget {
   const FavoritesScreen({super.key});
 
