@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/donnees_fictives.dart' as data;
 import '../models/event.dart';
 import '../models/registration.dart';
@@ -6,6 +10,9 @@ import '../services/api_service.dart';
 import '../services/event_service.dart';
 
 class EventProvider extends ChangeNotifier {
+  static const String _prefsFavoritesKey = 'campusevents_favorite_ids';
+  static const String _prefsRegistrationsKey = 'campusevents_registrations_json';
+
   final EventService _service;
   final ApiService _api;
 
@@ -21,10 +28,12 @@ class EventProvider extends ChangeNotifier {
   String? _errorMessage;
   bool _isOnline = false;
   bool _disposed = false;
+  String _searchQuery = '';
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isOnline => _isOnline;
+  String get searchQuery => _searchQuery;
 
   List<Event> get events => List.unmodifiable(_events);
 
@@ -34,12 +43,24 @@ class EventProvider extends ChangeNotifier {
   List<String> get categories =>
       _events.map((e) => e.category).toSet().toList()..sort();
 
-  List<Event> get filteredEvents => _selectedCategory == null
-      ? events
-      : _events.where((e) => e.category == _selectedCategory).toList();
+  List<Event> get filteredEvents {
+    final query = _searchQuery.trim().toLowerCase();
+    return _events.where((e) {
+      final matchesCategory =
+          _selectedCategory == null || e.category == _selectedCategory;
+      final matchesName = query.isEmpty || e.title.toLowerCase().contains(query);
+      return matchesCategory && matchesName;
+    }).toList();
+  }
 
   void selectCategory(String? category) {
     _selectedCategory = category == _selectedCategory ? null : category;
+    notifyListeners();
+  }
+
+  void setSearchQuery(String query) {
+    if (_searchQuery == query) return;
+    _searchQuery = query;
     notifyListeners();
   }
 
@@ -52,6 +73,8 @@ class EventProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
+
+    await _loadLocalPreferencesFallback();
 
     try {
       List<Event> fetched;
@@ -77,6 +100,51 @@ class EventProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _loadLocalPreferencesFallback() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedIds = prefs.getStringList(_prefsFavoritesKey);
+    if (savedIds != null) {
+      _favoriteIds
+        ..clear()
+        ..addAll(savedIds.map(int.tryParse).whereType<int>());
+    }
+
+    final savedRegsRaw = prefs.getString(_prefsRegistrationsKey);
+    if (savedRegsRaw != null && savedRegsRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(savedRegsRaw) as List<dynamic>;
+        final catalog = _events.isNotEmpty ? _events : data.events;
+        final parsed = <Registration>[];
+        for (final item in decoded) {
+          final map = item as Map<String, dynamic>;
+          final eventId = (map['eventId'] as num?)?.toInt();
+          if (eventId == null) continue;
+          final matches = catalog.where((ev) => ev.id == eventId);
+          if (matches.isNotEmpty) {
+            parsed.add(Registration.fromJson(map, matches.first));
+          }
+        }
+        _registrations
+          ..clear()
+          ..addAll(parsed);
+      } catch (_) {
+        // Conserve la liste actuelle en cas de JSON local invalide
+      }
+    }
+  }
+
+  Future<void> _saveLocalPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _prefsFavoritesKey,
+      _favoriteIds.map((id) => id.toString()).toList(),
+    );
+    await prefs.setString(
+      _prefsRegistrationsKey,
+      jsonEncode(_registrations.map((r) => r.toJson()).toList()),
+    );
+  }
+
   Future<void> _loadSavedData() async {
     try {
       final ids = await _api.fetchFavoriteIds();
@@ -87,6 +155,7 @@ class EventProvider extends ChangeNotifier {
       _registrations
         ..clear()
         ..addAll(saved);
+      await _saveLocalPreferences();
     } catch (_) {
       _isOnline = false;
     }
@@ -102,7 +171,9 @@ class EventProvider extends ChangeNotifier {
 
   bool isFavorite(int eventId) => _favoriteIds.contains(eventId);
   int get nextEventId =>
-      _events.isEmpty ? 1 : _events.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
+      _events.isEmpty
+          ? 1
+          : _events.map((e) => e.id).reduce((a, b) => a > b ? a : b) + 1;
 
   /// Crée un événement. En ligne : POST vers MySQL, l'id vient du serveur.
   /// Hors ligne ou en cas d'échec : l'événement reste en mémoire, sans plantage.
@@ -121,12 +192,14 @@ class EventProvider extends ChangeNotifier {
     notifyListeners();
     return saved;
   }
+
   void toggleFavorite(int eventId) {
     final wasFavorite = _favoriteIds.remove(eventId);
     if (!wasFavorite) {
       _favoriteIds.add(eventId);
     }
     notifyListeners();
+    _saveLocalPreferences();
 
     _sync(
       () => wasFavorite
@@ -148,12 +221,14 @@ class EventProvider extends ChangeNotifier {
     );
     _registrations.add(registration);
     notifyListeners();
+    _saveLocalPreferences();
     _sync(() => _api.addRegistration(registration));
   }
 
   void cancelRegistration(int eventId) {
     _registrations.removeWhere((r) => r.event.id == eventId);
     notifyListeners();
+    _saveLocalPreferences();
     _sync(() => _api.removeRegistration(eventId));
   }
 
