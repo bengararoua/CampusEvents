@@ -1,15 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/event.dart';
 import '../providers/event_provider.dart';
+import '../widgets/category_filter.dart';
+import '../widgets/error_view.dart';
 import '../widgets/event_card.dart';
 import '../widgets/loading_view.dart';
 import 'event_details_screen.dart';
 import 'formulaire_screen.dart';
-import '../models/event.dart';
-import '../widgets/category_filter.dart';
-class ExploreScreen extends StatelessWidget {
+
+class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,25 +69,37 @@ class ExploreScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 const CategoryFilter(),
                 const SizedBox(height: 16),
+                TextField(
+                  controller: _searchController,
+                  onChanged: provider.setSearchQuery,
+                  decoration: InputDecoration(
+                    hintText: 'Search events by name',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: provider.searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Effacer la recherche',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              provider.setSearchQuery('');
+                            },
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 if (events.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Text(
-                        'Aucun événement dans cette catégorie',
+                        'Aucun événement trouvé',
                         style: textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
                   ),
-                const TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Search events',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 for (final event in events)
                   EventCard(
                     event: event,
