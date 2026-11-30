@@ -48,7 +48,7 @@ samples, guidance on mobile development, and a full API reference.
 
 | Explore (avec bouton ajouter) | Profil modifier | Update Form (profile) |
 | --- | --- | --- |
-| ![Explore](docs/captures/explore_screen.png) | ![Profil modifier](docs/captures/after_registration.png) | ![Update Form](docs/captures/edit_profile_screen.png) |
+| ![Explore](docs/captures/explore_screen.png) | ![Profile with modification button](docs/captures/profile_screen_avec_modification_button.png) | ![Update Form](docs/captures/edit_profile_screen.png) | |
 
 ### Schéma de navigation
 
